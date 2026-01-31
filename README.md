@@ -1,4 +1,4 @@
-# RVV64_Library
+# RaiVeX
 
 A collection of **RISC-V Vector (RVV)** accelerated kernels and utilities for high-performance computing and machine learning workloads.  
 This repository implements a variety of computational kernels using RISC-V Vector instructions and organizes them into a reusable library — suitable for benchmarking, integration, and further development.
