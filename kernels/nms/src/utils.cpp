@@ -5,7 +5,7 @@
 #include <vector>
 #include <riscv_vector.h>
 #include "../include/defs.h"
-#include "../../lib/rvv_defs.hpp"
+#include "rvv_defs.hpp"
 
 using namespace std;
 
@@ -215,6 +215,42 @@ vector<SelectedIndex> nms_scalar(
     }
     
     return selected_indices;
+}
+
+// Write NMS results to text file (pointer version)
+void write_nms_results_to_file(const char* filename, const SelectedIndex* results, size_t count) {
+    ofstream file(filename);
+    if (!file.is_open()) {
+        cerr << "Error: Cannot open file " << filename << " for writing." << endl;
+        return;
+    }
+    
+    file << "Selected indices (batch_index, class_index, box_index):" << endl;
+    for (size_t i = 0; i < count; i++) {
+        file << results[i].batch_index << ", " << results[i].class_index << ", " << results[i].box_index << endl;
+    }
+    
+    file.close();
+    cout << "NMS results written to " << filename << endl;
+}
+
+// Write NMS results to binary file (pointer version)
+void write_nms_results_binary(const char* filename, const SelectedIndex* results, size_t count) {
+    ofstream file(filename, ios::binary);
+    if (!file.is_open()) {
+        cerr << "Error: Cannot open file " << filename << " for writing." << endl;
+        return;
+    }
+    
+    file.write(reinterpret_cast<const char*>(&count), sizeof(count));
+    
+    for (size_t i = 0; i < count; i++) {
+        file.write(reinterpret_cast<const char*>(&results[i].batch_index), sizeof(results[i].batch_index));
+        file.write(reinterpret_cast<const char*>(&results[i].class_index), sizeof(results[i].class_index));
+        file.write(reinterpret_cast<const char*>(&results[i].box_index), sizeof(results[i].box_index));
+    }
+    
+    file.close();
 }
 
 // Write NMS results to text file
