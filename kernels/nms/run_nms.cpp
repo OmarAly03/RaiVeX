@@ -5,9 +5,6 @@
 #include <fstream>
 #include "./include/defs.h"
 
-using namespace std;
-using namespace std::chrono;
-
 int main(int argc, char* argv[]) {
     // --- HANDLE ARGUMENTS ---
     size_t num_batches = 1, num_classes = 2, spatial_dimension = 100;
@@ -48,16 +45,16 @@ int main(int argc, char* argv[]) {
     float* scores = new float[scores_size];
     
     if (!boxes || !scores) {
-        cerr << "Memory allocation failed!" << endl;
+        std::cerr << "Memory allocation failed!" << std::endl;
         return 1;
     }
     
     // --- INITIALIZE DATA ---
-    random_device rd;
-    mt19937 gen(42); // Fixed seed for reproducibility
-    uniform_real_distribution<float> coord_dist(0.0f, 100.0f);
-    uniform_real_distribution<float> score_dist(0.0f, 1.0f);
-    uniform_real_distribution<float> size_dist(1.0f, 20.0f);
+    std::random_device rd;
+    std::mt19937 gen(42); // Fixed seed for reproducibility
+    std::uniform_real_distribution<float> coord_dist(0.0f, 100.0f);
+    std::uniform_real_distribution<float> score_dist(0.0f, 1.0f);
+    std::uniform_real_distribution<float> size_dist(1.0f, 20.0f);
     
     for (size_t i = 0; i < boxes_size; i += 4) {
         float y1 = coord_dist(gen);
@@ -77,11 +74,11 @@ int main(int argc, char* argv[]) {
     
     system("mkdir -p ./output_files");
     
-    ofstream boxes_file("./output_files/boxes.bin", ios::binary);
+    std::ofstream boxes_file("./output_files/boxes.bin", std::ios::binary);
     boxes_file.write(reinterpret_cast<const char*>(boxes), boxes_size * sizeof(float));
     boxes_file.close();
     
-    ofstream scores_file("./output_files/scores.bin", ios::binary);
+    std::ofstream scores_file("./output_files/scores.bin", std::ios::binary);
     scores_file.write(reinterpret_cast<const char*>(scores), scores_size * sizeof(float));
     scores_file.close();
     

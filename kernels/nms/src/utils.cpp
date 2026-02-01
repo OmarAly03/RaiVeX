@@ -7,8 +7,6 @@
 #include "../include/defs.h"
 #include "rvv_defs.hpp"
 
-using namespace std;
-
 // Scalar IoU computation
 float compute_iou(const float* box1, const float* box2, int center_point_box) {
     float converted_box1[4], converted_box2[4];
@@ -26,14 +24,14 @@ float compute_iou(const float* box1, const float* box2, int center_point_box) {
     float y1_2 = box2[0], x1_2 = box2[1], y2_2 = box2[2], x2_2 = box2[3];
     
     // Compute intersection coordinates
-    float inter_y1 = max(y1_1, y1_2);
-    float inter_x1 = max(x1_1, x1_2);
-    float inter_y2 = min(y2_1, y2_2);
-    float inter_x2 = min(x2_1, x2_2);
+    float inter_y1 = std::max(y1_1, y1_2);
+    float inter_x1 = std::max(x1_1, x1_2);
+    float inter_y2 = std::min(y2_1, y2_2);
+    float inter_x2 = std::min(x2_1, x2_2);
     
     // Compute intersection area
-    float inter_width = max(0.0f, inter_x2 - inter_x1);
-    float inter_height = max(0.0f, inter_y2 - inter_y1);
+    float inter_width = std::max(0.0f, inter_x2 - inter_x1);
+    float inter_height = std::max(0.0f, inter_y2 - inter_y1);
     float inter_area = inter_width * inter_height;
     
     // Compute areas of both boxes
@@ -152,13 +150,13 @@ void convert_box_format_rvv(const float* box, float* converted_box, int from_for
 }
 
 // Scalar NMS implementation for reference
-vector<SelectedIndex> nms_scalar(
+std::vector<SelectedIndex> nms_scalar(
     const float* boxes, const float* scores,
     size_t num_batches, size_t num_classes, size_t spatial_dimension,
     int64_t max_output_boxes_per_class, float iou_threshold, float score_threshold,
     int center_point_box
 ) {
-    vector<SelectedIndex> selected_indices;
+    std::vector<SelectedIndex> selected_indices;
     
     if (max_output_boxes_per_class == 0) {
         return selected_indices;
@@ -167,7 +165,7 @@ vector<SelectedIndex> nms_scalar(
     for (size_t batch = 0; batch < num_batches; batch++) {
         for (size_t cls = 0; cls < num_classes; cls++) {
             // Create vector of (score, index) pairs for current batch and class
-            vector<pair<float, size_t>> score_index_pairs;
+            std::vector<std::pair<float, size_t>> score_index_pairs;
             
             // Filter scores above threshold
             for (size_t i = 0; i < spatial_dimension; i++) {
@@ -180,12 +178,12 @@ vector<SelectedIndex> nms_scalar(
             }
             
             // Sort by score in descending order
-            sort(score_index_pairs.begin(), score_index_pairs.end(),
-                      [](const pair<float, size_t>& a, const pair<float, size_t>& b) {
+            std::sort(score_index_pairs.begin(), score_index_pairs.end(),
+                      [](const std::pair<float, size_t>& a, const std::pair<float, size_t>& b) {
                           return a.first > b.first;
                       });
             
-            vector<bool> suppressed(score_index_pairs.size(), false);
+            std::vector<bool> suppressed(score_index_pairs.size(), false);
             int64_t selected_count = 0;
             
             // Apply NMS
@@ -219,26 +217,26 @@ vector<SelectedIndex> nms_scalar(
 
 // Write NMS results to text file (pointer version)
 void write_nms_results_to_file(const char* filename, const SelectedIndex* results, size_t count) {
-    ofstream file(filename);
+    std::ofstream file(filename);
     if (!file.is_open()) {
-        cerr << "Error: Cannot open file " << filename << " for writing." << endl;
+        std::cerr << "Error: Cannot open file " << filename << " for writing." << std::endl;
         return;
     }
     
-    file << "Selected indices (batch_index, class_index, box_index):" << endl;
+    file << "Selected indices (batch_index, class_index, box_index):" << std::endl;
     for (size_t i = 0; i < count; i++) {
-        file << results[i].batch_index << ", " << results[i].class_index << ", " << results[i].box_index << endl;
+        file << results[i].batch_index << ", " << results[i].class_index << ", " << results[i].box_index << std::endl;
     }
     
     file.close();
-    cout << "NMS results written to " << filename << endl;
+    std::cout << "NMS results written to " << filename << std::endl;
 }
 
 // Write NMS results to binary file (pointer version)
 void write_nms_results_binary(const char* filename, const SelectedIndex* results, size_t count) {
-    ofstream file(filename, ios::binary);
+    std::ofstream file(filename, std::ios::binary);
     if (!file.is_open()) {
-        cerr << "Error: Cannot open file " << filename << " for writing." << endl;
+        std::cerr << "Error: Cannot open file " << filename << " for writing." << std::endl;
         return;
     }
     
@@ -254,27 +252,27 @@ void write_nms_results_binary(const char* filename, const SelectedIndex* results
 }
 
 // Write NMS results to text file
-void write_nms_results_to_file(const char* filename, const vector<SelectedIndex>& results) {
-    ofstream file(filename);
+void write_nms_results_to_file(const char* filename, const std::vector<SelectedIndex>& results) {
+    std::ofstream file(filename);
     if (!file.is_open()) {
-        cerr << "Error: Cannot open file " << filename << " for writing." << endl;
+        std::cerr << "Error: Cannot open file " << filename << " for writing." << std::endl;
         return;
     }
     
-    file << "Selected indices (batch_index, class_index, box_index):" << endl;
+    file << "Selected indices (batch_index, class_index, box_index):" << std::endl;
     for (const auto& result : results) {
-        file << result.batch_index << ", " << result.class_index << ", " << result.box_index << endl;
+        file << result.batch_index << ", " << result.class_index << ", " << result.box_index << std::endl;
     }
     
     file.close();
-    cout << "NMS results written to " << filename << endl;
+    std::cout << "NMS results written to " << filename << std::endl;
 }
 
 // Write NMS results to binary file
-void write_nms_results_binary(const char* filename, const vector<SelectedIndex>& results) {
-    ofstream file(filename, ios::binary);
+void write_nms_results_binary(const char* filename, const std::vector<SelectedIndex>& results) {
+    std::ofstream file(filename, std::ios::binary);
     if (!file.is_open()) {
-        cerr << "Error: Cannot open file " << filename << " for writing." << endl;
+        std::cerr << "Error: Cannot open file " << filename << " for writing." << std::endl;
         return;
     }
     

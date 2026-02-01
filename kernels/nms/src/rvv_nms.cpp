@@ -6,8 +6,6 @@
 #include "../include/defs.h"
 #include "rvv_defs.hpp"
 
-using namespace std;
-
 // Maximum sizes for static memory allocation
 #define MAX_SPATIAL_DIMENSION 8192
 #define MAX_SCORE_INDEX_PAIRS MAX_SPATIAL_DIMENSION
@@ -99,7 +97,7 @@ void preconvert_boxes_to_corner_format(
 
 // Module: Sort score-index pairs by score in descending order
 void sort_by_score_descending(ScoreIndexPair* score_index_pairs, size_t n) {
-    sort(score_index_pairs, score_index_pairs + n,
+    std::sort(score_index_pairs, score_index_pairs + n,
          [](const ScoreIndexPair& a, const ScoreIndexPair& b) {
              return a.score > b.score;  // Descending order by score
          });
