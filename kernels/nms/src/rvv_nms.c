@@ -1,10 +1,10 @@
-#include <riscv_vector.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../include/defs_c.h"
+#include "../include/rvv_macros.h"
 
 /* Maximum sizes for static memory allocation */
 #define MAX_SPATIAL_DIMENSION 8192
@@ -50,27 +50,27 @@ float compute_iou_rvv(const float* box1, const float* box2, int center_point_box
     }
 
     size_t vl = 2;
-    vfloat32m1_t b1_xy1 = __riscv_vle32_v_f32m1(box1, vl);
-    vfloat32m1_t b1_xy2 = __riscv_vle32_v_f32m1(box1 + 2, vl);
+    vfloat32m1_t b1_xy1 = VECTOR_LOAD_F32M1(box1, vl);
+    vfloat32m1_t b1_xy2 = VECTOR_LOAD_F32M1(box1 + 2, vl);
 
-    vfloat32m1_t b2_xy1 = __riscv_vle32_v_f32m1(box2, vl);
-    vfloat32m1_t b2_xy2 = __riscv_vle32_v_f32m1(box2 + 2, vl);
+    vfloat32m1_t b2_xy1 = VECTOR_LOAD_F32M1(box2, vl);
+    vfloat32m1_t b2_xy2 = VECTOR_LOAD_F32M1(box2 + 2, vl);
 
-    vfloat32m1_t inter_xy1 = __riscv_vfmax_vv_f32m1(b1_xy1, b2_xy1, vl);
-    vfloat32m1_t inter_xy2 = __riscv_vfmin_vv_f32m1(b1_xy2, b2_xy2, vl);
+    vfloat32m1_t inter_xy1 = VECTOR_MAX_VV_F32M1(b1_xy1, b2_xy1, vl);
+    vfloat32m1_t inter_xy2 = VECTOR_MIN_VV_F32M1(b1_xy2, b2_xy2, vl);
 
-    vfloat32m1_t inter_wh = __riscv_vfsub_vv_f32m1(inter_xy2, inter_xy1, vl);
-    inter_wh = __riscv_vfmax_vf_f32m1(inter_wh, 0.0f, vl);
+    vfloat32m1_t inter_wh = VECTOR_SUB_VV_F32M1(inter_xy2, inter_xy1, vl);
+    inter_wh = VECTOR_MAX_VF_F32M1(inter_wh, 0.0f, vl);
 
-    float inter_w = __riscv_vfmv_f_s_f32m1_f32(__riscv_vslidedown_vx_f32m1(inter_wh, 1, vl));
-    float inter_h = __riscv_vfmv_f_s_f32m1_f32(inter_wh);
+    float inter_w = VECTOR_EXTRACT_F32M1(VECTOR_SLIDEDOWN_F32M1(inter_wh, 1, vl));
+    float inter_h = VECTOR_EXTRACT_F32M1(inter_wh);
     float inter_area = inter_w * inter_h;
 
-    vfloat32m1_t b1_wh = __riscv_vfsub_vv_f32m1(b1_xy2, b1_xy1, vl);
-    float area1 = __riscv_vfmv_f_s_f32m1_f32(b1_wh) * __riscv_vfmv_f_s_f32m1_f32(__riscv_vslidedown_vx_f32m1(b1_wh, 1, vl));
+    vfloat32m1_t b1_wh = VECTOR_SUB_VV_F32M1(b1_xy2, b1_xy1, vl);
+    float area1 = VECTOR_EXTRACT_F32M1(b1_wh) * VECTOR_EXTRACT_F32M1(VECTOR_SLIDEDOWN_F32M1(b1_wh, 1, vl));
 
-    vfloat32m1_t b2_wh = __riscv_vfsub_vv_f32m1(b2_xy2, b2_xy1, vl);
-    float area2 = __riscv_vfmv_f_s_f32m1_f32(b2_wh) * __riscv_vfmv_f_s_f32m1_f32(__riscv_vslidedown_vx_f32m1(b2_wh, 1, vl));
+    vfloat32m1_t b2_wh = VECTOR_SUB_VV_F32M1(b2_xy2, b2_xy1, vl);
+    float area2 = VECTOR_EXTRACT_F32M1(b2_wh) * VECTOR_EXTRACT_F32M1(VECTOR_SLIDEDOWN_F32M1(b2_wh, 1, vl));
 
     float union_area = area1 + area2 - inter_area;
 
@@ -203,19 +203,19 @@ NMSResult nms_e32m1(
         for (cls = 0; cls < num_classes; cls++) {
             score_pair_count = 0;
 
-            for (i = 0; i < spatial_dimension; i += __riscv_vsetvlmax_e32m1()) {
-                vl = __riscv_vsetvl_e32m1(spatial_dimension - i);
+            for (i = 0; i < spatial_dimension; i += SET_VL_MAX_E32M1()) {
+                vl = SET_VL_E32M1(spatial_dimension - i);
                 score_idx = batch * num_classes * spatial_dimension + cls * spatial_dimension + i;
 
-                vscores = __riscv_vle32_v_f32m1(&scores[score_idx], vl);
-                vthreshold = __riscv_vfmv_v_f_f32m1(score_threshold, vl);
-                mask = __riscv_vmfge_vv_f32m1_b32(vscores, vthreshold, vl);
+                vscores = VECTOR_LOAD_F32M1(&scores[score_idx], vl);
+                vthreshold = VECTOR_MOVE_F32M1(score_threshold, vl);
+                mask = VECTOR_GE_VV_F32M1(vscores, vthreshold, vl);
 
-                count = __riscv_vcpop_m_b32(mask, vl);
+                count = VECTOR_CPOP_B32(mask, vl);
                 if (count > 0) {
-                    all_indices = __riscv_vid_v_u32m1(vl);
-                    selected_indices_vec = __riscv_vcompress_vm_u32m1(all_indices, mask, vl);
-                    __riscv_vse32_v_u32m1(static_compress_indices, selected_indices_vec, count);
+                    all_indices = VECTOR_VID_U32M1(vl);
+                    selected_indices_vec = VECTOR_COMPRESS_U32M1(all_indices, mask, vl);
+                    VECTOR_STORE_U32M1(static_compress_indices, selected_indices_vec, count);
                     for (k = 0; k < count && score_pair_count < MAX_SCORE_INDEX_PAIRS; k++) {
                         j = static_compress_indices[k];
                         static_score_index_pairs[score_pair_count].score = scores[score_idx + j];
@@ -267,19 +267,19 @@ NMSResult nms_e32m2(
         for (cls = 0; cls < num_classes; cls++) {
             score_pair_count = 0;
 
-            for (i = 0; i < spatial_dimension; i += __riscv_vsetvlmax_e32m2()) {
-                vl = __riscv_vsetvl_e32m2(spatial_dimension - i);
+            for (i = 0; i < spatial_dimension; i += SET_VL_MAX_E32M2()) {
+                vl = SET_VL_E32M2(spatial_dimension - i);
                 score_idx = batch * num_classes * spatial_dimension + cls * spatial_dimension + i;
 
-                vscores = __riscv_vle32_v_f32m2(&scores[score_idx], vl);
-                vthreshold = __riscv_vfmv_v_f_f32m2(score_threshold, vl);
-                mask = __riscv_vmfge_vv_f32m2_b16(vscores, vthreshold, vl);
+                vscores = VECTOR_LOAD_F32M2(&scores[score_idx], vl);
+                vthreshold = VECTOR_MOVE_F32M2(score_threshold, vl);
+                mask = VECTOR_GE_VV_F32M2(vscores, vthreshold, vl);
 
-                count = __riscv_vcpop_m_b16(mask, vl);
+                count = VECTOR_CPOP_B16(mask, vl);
                 if (count > 0) {
-                    all_indices = __riscv_vid_v_u32m2(vl);
-                    selected_indices_vec = __riscv_vcompress_vm_u32m2(all_indices, mask, vl);
-                    __riscv_vse32_v_u32m2(static_compress_indices, selected_indices_vec, count);
+                    all_indices = VECTOR_VID_U32M2(vl);
+                    selected_indices_vec = VECTOR_COMPRESS_U32M2(all_indices, mask, vl);
+                    VECTOR_STORE_U32M2(static_compress_indices, selected_indices_vec, count);
                     for (k = 0; k < count && score_pair_count < MAX_SCORE_INDEX_PAIRS; k++) {
                         j = static_compress_indices[k];
                         static_score_index_pairs[score_pair_count].score = scores[score_idx + j];
@@ -331,19 +331,19 @@ NMSResult nms_e32m4(
         for (cls = 0; cls < num_classes; cls++) {
             score_pair_count = 0;
 
-            for (i = 0; i < spatial_dimension; i += __riscv_vsetvlmax_e32m4()) {
-                vl = __riscv_vsetvl_e32m4(spatial_dimension - i);
+            for (i = 0; i < spatial_dimension; i += SET_VL_MAX_E32M4()) {
+                vl = SET_VL_E32M4(spatial_dimension - i);
                 score_idx = batch * num_classes * spatial_dimension + cls * spatial_dimension + i;
 
-                vscores = __riscv_vle32_v_f32m4(&scores[score_idx], vl);
-                vthreshold = __riscv_vfmv_v_f_f32m4(score_threshold, vl);
-                mask = __riscv_vmfge_vv_f32m4_b8(vscores, vthreshold, vl);
+                vscores = VECTOR_LOAD_F32M4(&scores[score_idx], vl);
+                vthreshold = VECTOR_MOVE_F32M4(score_threshold, vl);
+                mask = VECTOR_GE_VV_F32M4(vscores, vthreshold, vl);
 
-                count = __riscv_vcpop_m_b8(mask, vl);
+                count = VECTOR_CPOP_B8(mask, vl);
                 if (count > 0) {
-                    all_indices = __riscv_vid_v_u32m4(vl);
-                    selected_indices_vec = __riscv_vcompress_vm_u32m4(all_indices, mask, vl);
-                    __riscv_vse32_v_u32m4(static_compress_indices, selected_indices_vec, count);
+                    all_indices = VECTOR_VID_U32M4(vl);
+                    selected_indices_vec = VECTOR_COMPRESS_U32M4(all_indices, mask, vl);
+                    VECTOR_STORE_U32M4(static_compress_indices, selected_indices_vec, count);
                     for (k = 0; k < count && score_pair_count < MAX_SCORE_INDEX_PAIRS; k++) {
                         j = static_compress_indices[k];
                         static_score_index_pairs[score_pair_count].score = scores[score_idx + j];
@@ -395,19 +395,19 @@ NMSResult nms_e32m8(
         for (cls = 0; cls < num_classes; cls++) {
             score_pair_count = 0;
 
-            for (i = 0; i < spatial_dimension; i += __riscv_vsetvlmax_e32m8()) {
-                vl = __riscv_vsetvl_e32m8(spatial_dimension - i);
+            for (i = 0; i < spatial_dimension; i += SET_VL_MAX_E32M8()) {
+                vl = SET_VL_E32M8(spatial_dimension - i);
                 score_idx = batch * num_classes * spatial_dimension + cls * spatial_dimension + i;
 
-                vscores = __riscv_vle32_v_f32m8(&scores[score_idx], vl);
-                vthreshold = __riscv_vfmv_v_f_f32m8(score_threshold, vl);
-                mask = __riscv_vmfge_vv_f32m8_b4(vscores, vthreshold, vl);
+                vscores = VECTOR_LOAD_F32M8(&scores[score_idx], vl);
+                vthreshold = VECTOR_MOVE_F32M8(score_threshold, vl);
+                mask = VECTOR_GE_VV_F32M8(vscores, vthreshold, vl);
 
-                count = __riscv_vcpop_m_b4(mask, vl);
+                count = VECTOR_CPOP_B4(mask, vl);
                 if (count > 0) {
-                    all_indices = __riscv_vid_v_u32m8(vl);
-                    selected_indices_vec = __riscv_vcompress_vm_u32m8(all_indices, mask, vl);
-                    __riscv_vse32_v_u32m8(static_compress_indices, selected_indices_vec, count);
+                    all_indices = VECTOR_VID_U32M8(vl);
+                    selected_indices_vec = VECTOR_COMPRESS_U32M8(all_indices, mask, vl);
+                    VECTOR_STORE_U32M8(static_compress_indices, selected_indices_vec, count);
                     for (k = 0; k < count && score_pair_count < MAX_SCORE_INDEX_PAIRS; k++) {
                         j = static_compress_indices[k];
                         static_score_index_pairs[score_pair_count].score = scores[score_idx + j];

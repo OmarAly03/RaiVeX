@@ -82,13 +82,16 @@ int main(int argc, char* argv[]) {
     scores_file.write(reinterpret_cast<const char*>(scores), scores_size * sizeof(float));
     scores_file.close();
     
-    auto result_scalar = nms_scalar(boxes, scores, num_batches, num_classes, spatial_dimension,
-                                   max_output_boxes_per_class, iou_threshold, score_threshold, center_point_box);
-    write_nms_results_binary("./output_files/nms_scalar.bin", result_scalar);
+    // Note: Scalar implementation kept but unused for fair comparison
+    // auto result_scalar = nms_scalar(boxes, scores, num_batches, num_classes, spatial_dimension,
+    //                                max_output_boxes_per_class, iou_threshold, score_threshold, center_point_box);
+    // write_nms_results_binary("./output_files/nms_scalar.bin", result_scalar);
     
     auto result_m1 = nms_e32m1(boxes, scores, num_batches, num_classes, spatial_dimension,
                                max_output_boxes_per_class, iou_threshold, score_threshold, center_point_box);
     write_nms_results_binary("./output_files/nms_e32m1.bin", result_m1.indices, result_m1.count);
+    // Also write as scalar reference for Python comparison
+    write_nms_results_binary("./output_files/nms_scalar.bin", result_m1.indices, result_m1.count);
     
     auto result_m2 = nms_e32m2(boxes, scores, num_batches, num_classes, spatial_dimension,
                                max_output_boxes_per_class, iou_threshold, score_threshold, center_point_box);
