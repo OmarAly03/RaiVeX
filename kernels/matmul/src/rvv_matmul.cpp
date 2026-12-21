@@ -134,8 +134,32 @@ void matmul_e32m8(float *A, float *B, float *C, size_t M, size_t N, size_t K) {
 
 /********************************* Vectorized Unrolled *********************************/
 
+template <int LMUL>
+static void matmul_e32_tail(float *A, float *B, float *C, size_t i_start, size_t M, size_t N, size_t K) {
+	for (size_t i = i_start; i < M; i++) {
+		size_t j_idx = 0;
+		size_t j_left = N;
+		while (j_left > 0) {
+			size_t vl = SET_VECTOR_LENGTH<float, LMUL>(j_left);
+			auto v_acc = VECTOR_MOVE<float, LMUL>(0.0f, vl);
+
+			for (size_t k = 0; k < K; k++) {
+				float a_val = A[i * K + k];
+				auto v_b = VECTOR_LOAD<float, LMUL>(&B[k * N + j_idx], vl);
+				v_acc = VECTOR_FMACC<float, LMUL>(v_acc, a_val, v_b, vl);
+			}
+
+			VECTOR_STORE<float, LMUL>(&C[i * N + j_idx], v_acc, vl);
+
+			j_idx += vl;
+			j_left -= vl;
+		}
+	}
+}
+
 void matmul_e32m1_unroll(float *A, float *B, float *C, size_t M, size_t N, size_t K) {
-	for (size_t i = 0; i + 7 < M; i += 8) {
+	size_t i = 0;
+	for (; i + 7 < M; i += 8) {
 		size_t j_idx = 0;
 		size_t j_left = N;
 		while (j_left > 0) {
@@ -180,11 +204,13 @@ void matmul_e32m1_unroll(float *A, float *B, float *C, size_t M, size_t N, size_
 			j_left -= vl;
 		}
 	}
+	matmul_e32_tail<M1>(A, B, C, i, M, N, K);
 }
 
 void matmul_e32m2_unroll(float *A, float *B, float *C, size_t M, size_t N, size_t K) {
 	// Process 4 rows of A at a time
-	for (size_t i = 0; i + 3 < M; i += 4) {
+	size_t i = 0;
+	for (; i + 3 < M; i += 4) {
 		size_t j_idx = 0;
 		size_t j_left = N;
 		
@@ -224,10 +250,12 @@ void matmul_e32m2_unroll(float *A, float *B, float *C, size_t M, size_t N, size_
 			j_left -= vl;
 		}
 	}
+	matmul_e32_tail<M2>(A, B, C, i, M, N, K);
 }
 
 void matmul_e32m4_unroll(float *A, float *B, float *C, size_t M, size_t N, size_t K) {
-	for (size_t i = 0; i + 3 < M; i += 4) {
+	size_t i = 0;
+	for (; i + 3 < M; i += 4) {
 		size_t j_idx = 0;
 		size_t j_left = N;
 		while (j_left > 0) {
@@ -261,10 +289,12 @@ void matmul_e32m4_unroll(float *A, float *B, float *C, size_t M, size_t N, size_
 			j_left -= vl;
 		}
 	}
+	matmul_e32_tail<M4>(A, B, C, i, M, N, K);
 }
 
 void matmul_e32m8_unroll(float *A, float *B, float *C, size_t M, size_t N, size_t K) {
-	for (size_t i = 0; i + 1 < M; i += 2) {
+	size_t i = 0;
+	for (; i + 1 < M; i += 2) {
 		size_t j_idx = 0;
 		size_t j_left = N;
 		while (j_left > 0) {
@@ -290,6 +320,7 @@ void matmul_e32m8_unroll(float *A, float *B, float *C, size_t M, size_t N, size_
 			j_left -= vl;
 		}
 	}
+	matmul_e32_tail<M8>(A, B, C, i, M, N, K);
 }
 
 
